@@ -8,6 +8,9 @@ import { FaqRichEditor } from "@/components/admin/FaqRichEditor";
 import { AdminWikiCms } from "@/components/admin/AdminWikiCms";
 import { AdminPlayerRoster } from "@/components/admin/AdminPlayerRoster";
 import { AdminApplyCms } from "@/components/admin/AdminApplyCms";
+import { AdminExchangeSettings } from "@/components/admin/AdminExchangeSettings";
+import { AdminRolesPanel } from "@/components/admin/AdminRolesPanel";
+import { ADMIN_SECTIONS, AdminSectionHome, type AdminSectionId } from "@/components/admin/AdminSectionHome";
 import { SoftAppear } from "@/components/site/SoftAppear";
 import { lcGlassPanelClass } from "@/components/site/lc-glass-panel";
 import { lcPageMainClass } from "@/components/site/lc-page-shell";
@@ -25,17 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import "@/components/proposals/proposal-vote.css";
 
-type Tab =
-  | "faq"
-  | "apply"
-  | "apply-apps"
-  | "connect"
-  | "support"
-  | "voting"
-  | "proposals"
-  | "admins"
-  | "wiki"
-  | "roster";
+type Tab = "home" | AdminSectionId;
 
 type FaqDraft = { key: string; question: string; answer_html: string };
 
@@ -62,13 +55,6 @@ type SupportCardDraft = {
   price_tiers: SupportPriceTier[];
   button_url: string;
   quantity_enabled: boolean;
-};
-
-type AdminUser = {
-  id: number;
-  username: string;
-  game_nickname: string | null;
-  role: "user" | "wiki_editor" | "admin";
 };
 
 type AdminProposal = {
@@ -98,19 +84,11 @@ function newCardKey(): string {
 export function AdminPanelClient() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
+  const sectionIds = new Set(ADMIN_SECTIONS.map((section) => section.id));
   const initialTab: Tab =
-    tabParam === "faq" ||
-    tabParam === "apply" ||
-    tabParam === "apply-apps" ||
-    tabParam === "connect" ||
-    tabParam === "support" ||
-    tabParam === "voting" ||
-    tabParam === "proposals" ||
-    tabParam === "admins" ||
-    tabParam === "wiki" ||
-    tabParam === "roster"
-      ? tabParam
-      : "faq";
+    tabParam && sectionIds.has(tabParam as AdminSectionId)
+      ? (tabParam as AdminSectionId)
+      : "home";
   const [tab, setTab] = useState<Tab>(initialTab);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -130,39 +108,44 @@ export function AdminPanelClient() {
     catalogLinks: [],
   });
   const [supportCards, setSupportCards] = useState<SupportCardDraft[]>([]);
-  const [users, setUsers] = useState<AdminUser[]>([]);
   const [proposals, setProposals] = useState<AdminProposal[]>([]);
   const [cancelReasons, setCancelReasons] = useState<Record<number, string>>(
     {},
   );
   const [cancellingId, setCancellingId] = useState<number | null>(null);
-  const [isFullAdmin, setIsFullAdmin] = useState(false);
+  const [permissions, setPermissions] = useState<string[]>([]);
 
   const loadAll = useCallback(async () => {
     try {
       const meRes = await fetch("/api/auth/me", { credentials: "include" });
       const me = (await meRes.json()) as {
-        user: { isAdmin?: boolean; canEditWiki?: boolean } | null;
+        user: { isAdmin?: boolean; canEditWiki?: boolean; permissions?: string[] } | null;
       };
       const fullAdmin = Boolean(me.user?.isAdmin);
-      const wikiAccess = Boolean(me.user?.canEditWiki || me.user?.isAdmin);
-      if (!wikiAccess) {
+      const perms =
+        me.user?.permissions ??
+        (fullAdmin
+          ? ADMIN_SECTIONS.map((section) => section.permission)
+          : me.user?.canEditWiki
+            ? ["wiki", "roster"]
+            : []);
+      setPermissions(perms);
+      const canPanel = ADMIN_SECTIONS.some((section) => perms.includes(section.permission));
+      if (!canPanel) {
         setAllowed(false);
         return;
       }
-      setIsFullAdmin(fullAdmin);
       setAllowed(true);
-      if (!fullAdmin) {
-        setTab((current) => (current === "roster" ? "roster" : "wiki"));
-        return;
-      }
+      const needsCms = perms.some((permission) =>
+        ["faq", "connect", "support", "voting", "proposals"].includes(permission),
+      );
+      if (!needsCms) return;
 
-      const [faqRes, settingsRes, cardsRes, usersRes, proposalsRes] =
+      const [faqRes, settingsRes, cardsRes, proposalsRes] =
         await Promise.all([
           fetch("/api/admin/faq", { credentials: "include" }),
           fetch("/api/admin/settings", { credentials: "include" }),
           fetch("/api/admin/support-cards", { credentials: "include" }),
-          fetch("/api/admin/users", { credentials: "include" }),
           fetch("/api/admin/proposals", { credentials: "include" }),
         ]);
 
@@ -218,10 +201,6 @@ export function AdminPanelClient() {
           }),
         );
       }
-      if (usersRes.ok) {
-        const d = (await usersRes.json()) as { users: AdminUser[] };
-        setUsers(d.users ?? []);
-      }
       if (proposalsRes.ok) {
         const d = (await proposalsRes.json()) as {
           proposals: AdminProposal[];
@@ -234,29 +213,13 @@ export function AdminPanelClient() {
   }, []);
 
   useEffect(() => {
+    const t = searchParams.get("tab");
+    const known = ADMIN_SECTIONS.some((section) => section.id === t);
     const id = requestAnimationFrame(() => {
-      if (!isFullAdmin) {
-        setTab(searchParams.get("tab") === "roster" ? "roster" : "wiki");
-        return;
-      }
-      const t = searchParams.get("tab");
-      if (
-        t === "faq" ||
-        t === "apply" ||
-        t === "apply-apps" ||
-        t === "connect" ||
-        t === "support" ||
-        t === "voting" ||
-        t === "proposals" ||
-        t === "admins" ||
-        t === "wiki" ||
-        t === "roster"
-      ) {
-        setTab(t);
-      }
+      setTab(known ? (t as AdminSectionId) : "home");
     });
     return () => cancelAnimationFrame(id);
-  }, [searchParams, isFullAdmin]);
+  }, [searchParams]);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -451,43 +414,6 @@ export function AdminPanelClient() {
     });
   }
 
-  async function setRole(
-    userId: number,
-    role: "user" | "wiki_editor" | "admin",
-  ) {
-    setBusy(true);
-    setErr(null);
-    setMsg(null);
-    try {
-      const res = await fetch("/api/admin/users", {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, role }),
-      });
-      const d = (await res.json()) as {
-        error?: string;
-        users?: AdminUser[];
-      };
-      if (!res.ok) {
-        setErr(d.error || "Не вдалося змінити роль");
-        setBusy(false);
-        return;
-      }
-      if (d.users) setUsers(d.users);
-      setMsg(
-        role === "admin"
-          ? "Адміна призначено."
-          : role === "wiki_editor"
-            ? "Вікі-редактора призначено. Доступні лише вікі та розподіл гравців."
-            : "Роль знято (гравець).",
-      );
-    } catch {
-      setErr("Мережа недоступна");
-    }
-    setBusy(false);
-  }
-
   async function cancelProposal(proposalId: number) {
     const reason = (cancelReasons[proposalId] ?? "").trim();
     if (!reason) {
@@ -553,7 +479,7 @@ export function AdminPanelClient() {
       <main className={lcPageMainClass}>
         <div className="site-container mx-auto max-w-lg px-3 py-12 text-center">
           <p className="text-[var(--mc-text-muted)]">
-            Доступ лише для адміністраторів та вікі-редакторів.
+            Доступ лише для ролей з дозволом на керування сайтом.
           </p>
           <Link
             href="/"
@@ -566,23 +492,19 @@ export function AdminPanelClient() {
     );
   }
 
-  const tabs: { id: Tab; label: string }[] = isFullAdmin
-    ? [
-        { id: "faq", label: "FAQ" },
-        { id: "apply", label: "Редагування анкети" },
-        { id: "apply-apps", label: "Перегляд анкет" },
-        { id: "connect", label: "Підключення" },
-        { id: "support", label: "Підтримка" },
-        { id: "voting", label: "Голосування" },
-        { id: "proposals", label: "Пропозиції" },
-        { id: "wiki", label: "Вікі" },
-        { id: "roster", label: "Розподіл гравців" },
-        { id: "admins", label: "Ролі" },
-      ]
-    : [
-        { id: "wiki", label: "Вікі" },
-        { id: "roster", label: "Розподіл гравців" },
-      ];
+  const visibleSections = ADMIN_SECTIONS.filter((section) =>
+    permissions.includes(section.permission),
+  );
+  const activeSection =
+    tab === "home" ? null : visibleSections.find((section) => section.id === tab) ?? null;
+
+  function openSection(id: Tab) {
+    setTab(id);
+    setMsg(null);
+    setErr(null);
+    const url = id === "home" ? "/admin" : `/admin?tab=${id}`;
+    window.history.replaceState(null, "", url);
+  }
 
   async function onCardImageFile(idx: number, file: File | null) {
     if (!file) return;
@@ -613,35 +535,25 @@ export function AdminPanelClient() {
                 ← На головну
               </Link>
               <h1 className="lc-hero-title mt-2 text-2xl font-extrabold text-[var(--mc-text)] sm:text-3xl">
-                Керування сайтом
+                {activeSection ? activeSection.title : "Керування сайтом"}
               </h1>
               <p className="mt-1 text-sm text-[var(--mc-text-muted)]">
-                FAQ, анкети, підключення, підтримка, вікі, розподіл гравців, пропозиції та ролі.
+                {activeSection
+                  ? activeSection.hint
+                  : "Оберіть розділ. Кожна плитка відкриває лише свою частину сайту."}
               </p>
             </div>
           </header>
 
-          <div className="mb-4 flex flex-wrap gap-2">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setTab(t.id);
-                  setMsg(null);
-                  setErr(null);
-                }}
-                className={cn(
-                  "lc-focus-ring rounded-lg px-3 py-2 text-xs font-bold",
-                  tab === t.id
-                    ? "bg-[var(--mc-net-green)]/20 text-[var(--mc-net-green)]"
-                    : "border border-white/10 text-[var(--mc-text-muted)] hover:bg-white/[0.04]",
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          {activeSection ? (
+            <button
+              type="button"
+              onClick={() => openSection("home")}
+              className="lc-focus-ring mb-4 inline-flex min-h-10 items-center text-sm font-bold text-[var(--mc-net-green)]"
+            >
+              ← Усі розділи
+            </button>
+          ) : null}
 
           {msg ? (
             <p className="mb-3 text-sm text-emerald-200" role="status">
@@ -654,6 +566,9 @@ export function AdminPanelClient() {
             </p>
           ) : null}
 
+          {!activeSection ? (
+            <AdminSectionHome permissions={permissions} onOpen={openSection} />
+          ) : (
           <div
             className={cn(
               lcGlassPanelClass,
@@ -1522,86 +1437,10 @@ export function AdminPanelClient() {
 
             {tab === "wiki" ? <AdminWikiCms /> : null}
             {tab === "roster" ? <AdminPlayerRoster /> : null}
-
-            {tab === "admins" ? (
-              <div className="space-y-4">
-              <div className="space-y-1.5 rounded-lg border border-white/10 bg-black/25 px-3 py-3 text-sm leading-relaxed text-[var(--mc-text-muted)]">
-                <p>
-                  <span className="font-bold text-sky-200">Вікі редактор</span>{" "}
-                  може лише редагувати вікі та розподіл гравців. Інші вкладки
-                  йому недоступні.
-                </p>
-                <p>
-                  <span className="font-bold text-[var(--mc-net-green)]">
-                    Адмін
-                  </span>{" "}
-                  має доступ до всього керування сайтом.
-                </p>
-              </div>
-              <ul className="space-y-2">
-                {users.map((u) => {
-                  const label = u.game_nickname || u.username;
-                  const roleLabel =
-                    u.role === "admin"
-                      ? "Адмін"
-                      : u.role === "wiki_editor"
-                        ? "Вікі редактор"
-                        : "Гравець";
-                  return (
-                    <li
-                      key={u.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-[var(--mc-text)]">
-                          {label}
-                        </p>
-                        <p className="text-[11px] text-[var(--mc-text-muted)]">
-                          {roleLabel}
-                          {u.game_nickname
-                            ? ` · oauth: ${u.username}`
-                            : null}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {u.role !== "admin" ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void setRole(u.id, "admin")}
-                            className="lc-focus-ring rounded-lg border border-[var(--mc-net-green)]/40 px-2.5 py-1.5 text-xs font-bold text-[var(--mc-net-green)] disabled:opacity-50"
-                          >
-                            Адмін
-                          </button>
-                        ) : null}
-                        {u.role !== "wiki_editor" ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void setRole(u.id, "wiki_editor")}
-                            className="lc-focus-ring rounded-lg border border-sky-400/40 px-2.5 py-1.5 text-xs font-bold text-sky-200 disabled:opacity-50"
-                          >
-                            Вікі редактор
-                          </button>
-                        ) : null}
-                        {u.role !== "user" ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void setRole(u.id, "user")}
-                            className="lc-focus-ring rounded-lg border border-rose-500/30 px-2.5 py-1.5 text-xs font-bold text-rose-100 disabled:opacity-50"
-                          >
-                            Зняти роль
-                          </button>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              </div>
-            ) : null}
+            {tab === "exchange" ? <AdminExchangeSettings /> : null}
+            {tab === "admins" ? <AdminRolesPanel /> : null}
           </div>
+          )}
         </SoftAppear>
       </div>
     </main>

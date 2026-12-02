@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserIdFromCookies } from "@/lib/auth-session";
-import { canEditWiki, isAdminRole } from "@/lib/admin-role";
+import { permissionsForSlug, readRoleSlug } from "@/lib/site-roles";
 import { userDisplayName } from "@/lib/game-nickname";
 import { getUserPublicById } from "@/lib/proposals-queries";
 import { promoteSuperAdmins } from "@/lib/site-content";
@@ -20,6 +20,8 @@ export async function GET() {
       return NextResponse.json({ user: null });
     }
     const gameNickname = u.game_nickname?.trim() || null;
+    const role = await readRoleSlug(u.id);
+    const permissions = await permissionsForSlug(role);
     const avatarUrl = resolveUserAvatarUrl({
       username: u.username,
       avatar: u.avatar,
@@ -35,9 +37,10 @@ export async function GET() {
         needsNickname: !gameNickname,
         avatarUrl,
         hasCustomAvatar: Boolean(u.custom_avatar?.trim()),
-        role: u.role,
-        isAdmin: isAdminRole(u.role),
-        canEditWiki: canEditWiki(u.role),
+        role,
+        permissions,
+        isAdmin: role === "admin",
+        canEditWiki: permissions.includes("wiki"),
       },
     });
   } catch {

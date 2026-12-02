@@ -44,7 +44,7 @@ function ExchangeWikiCard() {
             Обмінник
           </h3>
           <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-[#ffd54f]">
-            4 руди → 1 релікт
+            руда → релікт
           </p>
         </div>
         <p className="mt-2.5 flex-1 text-sm leading-relaxed text-[var(--mc-text-muted)]">

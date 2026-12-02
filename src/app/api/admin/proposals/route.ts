@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { getSessionUserIdFromCookies } from "@/lib/auth-session";
-import { requireAdminUserId } from "@/lib/site-content";
+import { requireSitePermission } from "@/lib/site-roles";
 import { listProposalsForAdmin, isProposalVotingOpen } from "@/lib/proposals-queries";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const userId = await requireAdminUserId(
+    const userId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "proposals",
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });

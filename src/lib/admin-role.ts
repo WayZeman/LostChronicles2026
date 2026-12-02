@@ -1,7 +1,7 @@
 /** Ніки з постійною роллю admin (власник). */
 export const SUPER_ADMIN_NICKS = ["Way_Zeman"] as const;
 
-export type UserRole = "user" | "wiki_editor" | "admin";
+export type UserRole = "user" | "wiki_editor" | "economist" | "admin";
 
 export function normalizeRole(raw: unknown): UserRole {
   const v = String(raw ?? "")
@@ -9,6 +9,7 @@ export function normalizeRole(raw: unknown): UserRole {
     .trim();
   if (v === "admin") return "admin";
   if (v === "wiki_editor") return "wiki_editor";
+  if (v === "economist") return "economist";
   return "user";
 }
 
@@ -36,6 +37,8 @@ export function roleLabelUk(role: UserRole | string | null | undefined): string 
       return "Адмін";
     case "wiki_editor":
       return "Вікі редактор";
+    case "economist":
+      return "Економіст";
     default:
       return "Гравець";
   }

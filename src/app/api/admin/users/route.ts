@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
 import { getSessionUserIdFromCookies } from "@/lib/auth-session";
-import { assertAssignableRole } from "@/lib/wiki-pages";
 import {
   listUsersForAdmin,
-  requireAdminUserId,
   setUserRole,
 } from "@/lib/site-content";
+import { requireSitePermission, roleExists } from "@/lib/site-roles";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const userId = await requireAdminUserId(
+    const userId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "roles.manage",
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -29,8 +29,9 @@ export async function GET() {
 
 export async function PATCH(req: Request) {
   try {
-    const actorId = await requireAdminUserId(
+    const actorId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "roles.manage",
     );
     if (!actorId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -48,10 +49,10 @@ export async function PATCH(req: Request) {
     if (!Number.isFinite(targetId) || targetId < 1) {
       return NextResponse.json({ error: "Некоректний userId." }, { status: 400 });
     }
-    const role = assertAssignableRole(b.role);
-    if (!role) {
+    const role = String(b.role ?? "").toLowerCase().trim();
+    if (!(await roleExists(role))) {
       return NextResponse.json(
-        { error: "role має бути admin, wiki_editor або user." },
+        { error: "Такої ролі немає." },
         { status: 400 },
       );
     }

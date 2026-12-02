@@ -3,16 +3,17 @@ import { getSessionUserIdFromCookies } from "@/lib/auth-session";
 import {
   listFaqItems,
   replaceFaqItems,
-  requireAdminUserId,
 } from "@/lib/site-content";
+import { requireSitePermission } from "@/lib/site-roles";
 import { revalidateFaqPublic } from "@/lib/public-content-cache";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const userId = await requireAdminUserId(
+    const userId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "faq",
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -29,8 +30,9 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
-    const userId = await requireAdminUserId(
+    const userId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "faq",
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });

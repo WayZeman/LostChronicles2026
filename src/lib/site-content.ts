@@ -8,6 +8,7 @@ import {
   normalizeRole,
   type UserRole,
 } from "@/lib/admin-role";
+import { roleSlug } from "@/lib/site-permissions";
 import {
   normalizePriceTiers,
   parsePriceTiersJson,
@@ -542,6 +543,38 @@ async function setSetting(key: string, value: string): Promise<void> {
   revalidateSiteSettingsCache();
 }
 
+function clampSettingInt(raw: string | null, min: number, max: number, fallback: number): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) return fallback;
+  return n;
+}
+
+export async function getExchangeSettings(): Promise<{
+  orePerRelic: number;
+  monthlyLimit: number;
+}> {
+  const [rate, limit] = await Promise.all([
+    getSetting("exchange_ore_per_relic"),
+    getSetting("exchange_monthly_limit"),
+  ]);
+  return {
+    orePerRelic: clampSettingInt(rate, 1, 64, 4),
+    monthlyLimit: clampSettingInt(limit, 1, 500, 30),
+  };
+}
+
+export async function saveExchangeSettings(input: {
+  orePerRelic: number;
+  monthlyLimit: number;
+}): Promise<{ orePerRelic: number; monthlyLimit: number } | null> {
+  const orePerRelic = clampSettingInt(String(input.orePerRelic), 1, 64, 0);
+  const monthlyLimit = clampSettingInt(String(input.monthlyLimit), 1, 500, 0);
+  if (!orePerRelic || !monthlyLimit) return null;
+  await setSetting("exchange_ore_per_relic", String(orePerRelic));
+  await setSetting("exchange_monthly_limit", String(monthlyLimit));
+  return { orePerRelic, monthlyLimit };
+}
+
 function parseCatalogLinks(raw: string | null): CatalogVoteLink[] {
   if (!raw) return DEFAULT_CATALOG_LINKS;
   try {
@@ -698,7 +731,7 @@ export type AdminUserRow = {
   id: number;
   username: string;
   game_nickname: string | null;
-  role: UserRole;
+  role: string;
 };
 
 export async function listUsersForAdmin(): Promise<AdminUserRow[]> {
@@ -724,13 +757,13 @@ export async function listUsersForAdmin(): Promise<AdminUserRow[]> {
       r.game_nickname === null || r.game_nickname === undefined
         ? null
         : String(r.game_nickname),
-    role: normalizeRole(r.role),
+    role: roleSlug(r.role),
   }));
 }
 
 export async function setUserRole(
   targetUserId: number,
-  role: UserRole,
+  role: string,
   actorUserId: number,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   await ensureCmsTables();

@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { canEditWiki, isAdminRole } from "@/lib/admin-role";
 import {
   authRequiredPath,
   getSessionUserIdFromCookies,
 } from "@/lib/auth-session";
-import { getUserPublicById } from "@/lib/proposals-queries";
+import { actorCanOpenAdmin } from "@/lib/site-roles";
 import { AdminPanelClient } from "./admin-panel-client";
 
 export const metadata: Metadata = {
@@ -21,8 +20,7 @@ export default async function AdminPage() {
   if (!userId) {
     redirect(authRequiredPath("/admin"));
   }
-  const user = await getUserPublicById(userId);
-  if (!user || (!isAdminRole(user.role) && !canEditWiki(user.role))) {
+  if (!(await actorCanOpenAdmin(userId))) {
     redirect("/");
   }
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserIdFromCookies } from "@/lib/auth-session";
-import { requireWikiEditorUserId } from "@/lib/wiki-pages";
+import { requireSitePermission } from "@/lib/site-roles";
 import { revalidateWikiPublic } from "@/lib/public-content-cache";
 import {
   createWikiPlayerGroup,
@@ -13,8 +13,9 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const userId = await requireWikiEditorUserId(
+    const userId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "roster",
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -28,8 +29,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const userId = await requireWikiEditorUserId(
+    const userId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "roster",
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });

@@ -3,9 +3,9 @@ import { getSessionUserIdFromCookies } from "@/lib/auth-session";
 import {
   listSupportCards,
   replaceSupportCards,
-  requireAdminUserId,
   type SupportCardInput,
 } from "@/lib/site-content";
+import { requireSitePermission } from "@/lib/site-roles";
 import {
   normalizePriceTiers,
   parsePriceTiersJson,
@@ -17,8 +17,9 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const userId = await requireAdminUserId(
+    const userId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "support",
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -35,8 +36,9 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
-    const userId = await requireAdminUserId(
+    const userId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "support",
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });

@@ -4,7 +4,7 @@ import {
   getUserProfileFields,
   updateUserProfileFields,
 } from "@/lib/user-profile-fields";
-import { canEditWiki, isAdminRole } from "@/lib/admin-role";
+import { permissionsForSlug, readRoleSlug } from "@/lib/site-roles";
 import {
   gameNicknameError,
   normalizeGameNickname,
@@ -18,11 +18,13 @@ import { resolveUserAvatarUrl } from "@/lib/user-avatar";
 
 export const dynamic = "force-dynamic";
 
-function serializeUser(
+async function serializeUser(
   u: NonNullable<Awaited<ReturnType<typeof getUserPublicById>>>,
   profile: { age: string; birthday: string; bio: string },
 ) {
   const gameNickname = u.game_nickname?.trim() || null;
+  const role = await readRoleSlug(u.id);
+  const permissions = await permissionsForSlug(role);
   return {
     id: u.id,
     username: u.username,
@@ -36,9 +38,10 @@ function serializeUser(
       custom_avatar: u.custom_avatar,
     }),
     hasCustomAvatar: Boolean(u.custom_avatar?.trim()),
-    role: u.role,
-    isAdmin: isAdminRole(u.role),
-    canEditWiki: canEditWiki(u.role),
+    role,
+    permissions,
+    isAdmin: role === "admin",
+    canEditWiki: permissions.includes("wiki"),
     age: profile.age,
     birthday: profile.birthday,
     bio: profile.bio,
@@ -56,7 +59,7 @@ export async function GET() {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     const profile = await getUserProfileFields(userId);
-    return NextResponse.json({ user: serializeUser(u, profile) });
+    return NextResponse.json({ user: await serializeUser(u, profile) });
   } catch {
     return NextResponse.json(
       { error: "Database unavailable" },
@@ -145,7 +148,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     const profile = await getUserProfileFields(userId);
-    return NextResponse.json({ user: serializeUser(u, profile) });
+    return NextResponse.json({ user: await serializeUser(u, profile) });
   } catch {
     return NextResponse.json(
       { error: "Database unavailable" },

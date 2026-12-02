@@ -1,6 +1,6 @@
 import { getSql } from "@/lib/db";
-import { canEditWiki, normalizeRole, type UserRole } from "@/lib/admin-role";
-import { getUserRole } from "@/lib/site-content";
+import { normalizeRole, type UserRole } from "@/lib/admin-role";
+import { userHasPermission } from "@/lib/site-roles";
 
 function rowsOf(r: unknown): Record<string, unknown>[] {
   return r as Record<string, unknown>[];
@@ -137,8 +137,7 @@ export async function requireWikiEditorUserId(
   userId: number | null,
 ): Promise<number | null> {
   if (!userId) return null;
-  const role = await getUserRole(userId);
-  return canEditWiki(role) ? userId : null;
+  return (await userHasPermission(userId, "wiki")) ? userId : null;
 }
 
 export async function getWikiPageBySlug(

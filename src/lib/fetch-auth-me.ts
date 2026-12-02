@@ -8,6 +8,7 @@ export type AuthMeUser = {
   avatarUrl: string;
   hasCustomAvatar: boolean;
   role: string;
+  permissions?: string[];
   isAdmin: boolean;
   canEditWiki: boolean;
 };

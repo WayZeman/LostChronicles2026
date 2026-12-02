@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserIdFromCookies } from "@/lib/auth-session";
-import { requireWikiEditorUserId } from "@/lib/wiki-pages";
+import { requireSitePermission } from "@/lib/site-roles";
 import { revalidateWikiPublic } from "@/lib/public-content-cache";
 import {
   deleteWikiPlayerGroup,
@@ -15,8 +15,9 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function DELETE(_req: Request, ctx: Ctx) {
   try {
-    const userId = await requireWikiEditorUserId(
+    const userId = await requireSitePermission(
       await getSessionUserIdFromCookies(),
+      "roster",
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });

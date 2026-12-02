@@ -12,17 +12,20 @@ import {
 } from "@/lib/applications";
 import { notifyApplicationTelegram } from "@/lib/notify-application";
 import { getSessionUserIdFromCookies } from "@/lib/auth-session";
-import { requireAdminUserId } from "@/lib/site-content";
+import { requireAnySitePermission, requireSitePermission } from "@/lib/site-roles";
 
 export const dynamic = "force-dynamic";
 
-async function requireAdmin() {
-  return requireAdminUserId(await getSessionUserIdFromCookies());
+async function requireApply(kind: "edit" | "review" | "either") {
+  const userId = await getSessionUserIdFromCookies();
+  if (kind === "edit") return requireSitePermission(userId, "apply");
+  if (kind === "review") return requireSitePermission(userId, "apply.review");
+  return requireAnySitePermission(userId, ["apply", "apply.review"]);
 }
 
 export async function GET() {
   try {
-    const userId = await requireAdmin();
+    const userId = await requireApply("either");
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -43,7 +46,7 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
-    const userId = await requireAdmin();
+    const userId = await requireApply("edit");
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -72,7 +75,7 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const userId = await requireAdmin();
+    const userId = await requireApply("review");
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -98,7 +101,7 @@ export async function DELETE(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const userId = await requireAdmin();
+    const userId = await requireApply("review");
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }

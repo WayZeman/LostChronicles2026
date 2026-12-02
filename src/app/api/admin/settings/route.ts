@@ -3,18 +3,19 @@ import { getSessionUserIdFromCookies } from "@/lib/auth-session";
 import {
   getConnectSettings,
   getSupportSettings,
-  requireAdminUserId,
   saveConnectSettings,
   saveSupportSettings,
   type CatalogVoteLink,
 } from "@/lib/site-content";
+import { requireAnySitePermission, requireSitePermission } from "@/lib/site-roles";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const userId = await requireAdminUserId(
+    const userId = await requireAnySitePermission(
       await getSessionUserIdFromCookies(),
+      ["connect", "support", "voting"],
     );
     if (!userId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -34,13 +35,6 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
-    const userId = await requireAdminUserId(
-      await getSessionUserIdFromCookies(),
-    );
-    if (!userId) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
     let body: unknown;
     try {
       body = await req.json();
@@ -52,6 +46,13 @@ export async function PUT(req: Request) {
       connect?: Record<string, unknown>;
       support?: Record<string, unknown>;
     };
+    const sessionId = await getSessionUserIdFromCookies();
+    const userId = b.connect
+      ? await requireSitePermission(sessionId, "connect")
+      : await requireAnySitePermission(sessionId, ["support", "voting"]);
+    if (!userId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     let connect = await getConnectSettings();
     let support = await getSupportSettings();

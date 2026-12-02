@@ -1,7 +1,10 @@
 import { getSql } from "@/lib/db";
-import { isAdminRole, isSuperAdminNick, normalizeRole } from "@/lib/admin-role";
+import { isSuperAdminNick } from "@/lib/admin-role";
 import { getSessionUserIdFromCookies } from "@/lib/auth-session";
 import { getLcMarketingSiteUrl } from "@/lib/site-base-url";
+import { roleSlug } from "@/lib/site-permissions";
+import { permissionsForSlug } from "@/lib/site-roles";
+import { getExchangeSettings } from "@/lib/site-content";
 
 export const ORE_PER_RELIC = 4;
 export const MONTHLY_RELIC_LIMIT = 30;
@@ -11,7 +14,7 @@ export type ExchangeStatus = "pending" | "approved" | "rejected";
 export type ExchangeViewer = {
   id: number;
   name: string;
-  isAdmin: boolean;
+  canApprove: boolean;
   approved: number;
   pending: number;
   remaining: number;
@@ -31,7 +34,7 @@ type ViewerRow = {
   id: number;
   username: string;
   gameNickname: string | null;
-  isAdmin: boolean;
+  canApprove: boolean;
 };
 
 let ready = false;
@@ -45,14 +48,14 @@ function num(value: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-export function relicsForOre(ore: number): number {
-  if (!Number.isFinite(ore) || ore < ORE_PER_RELIC) return 0;
-  return Math.floor(ore / ORE_PER_RELIC);
+export function relicsForOre(ore: number, rate = ORE_PER_RELIC): number {
+  if (!Number.isFinite(ore) || !Number.isInteger(rate) || rate < 1 || ore < rate) return 0;
+  return Math.floor(ore / rate);
 }
 
-export function clampOre(value: unknown): number | null {
+export function clampOre(value: unknown, rate = ORE_PER_RELIC): number | null {
   const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isInteger(n) || n < ORE_PER_RELIC || n > 9999) return null;
+  if (!Number.isInteger(n) || n < rate || n > 9999) return null;
   return n;
 }
 
@@ -137,14 +140,16 @@ async function viewerRow(): Promise<ViewerRow | null> {
   const username = String(row.username ?? "");
   const gameNickname =
     row.game_nickname == null ? null : String(row.game_nickname);
+  const slug =
+    isSuperAdminNick(gameNickname) || isSuperAdminNick(username)
+      ? "admin"
+      : roleSlug(row.role);
+  const permissions = await permissionsForSlug(slug);
   return {
     id: num(row.id),
     username,
     gameNickname,
-    isAdmin:
-      isAdminRole(normalizeRole(row.role)) ||
-      isSuperAdminNick(gameNickname) ||
-      isSuperAdminNick(username),
+    canApprove: permissions.includes("exchange.approve"),
   };
 }
 
@@ -178,8 +183,11 @@ function statusOf(value: unknown): ExchangeStatus {
 export async function listExchanges(viewerId: number | null): Promise<{
   viewer: ExchangeViewer | null;
   transactions: ExchangeTx[];
+  rate: number;
+  monthlyLimit: number;
 }> {
   await ensureTable();
+  const config = await getExchangeSettings();
   const user = await viewerRow();
   const sql = getSql();
   const rows = rowsOf(await sql`
@@ -197,19 +205,23 @@ export async function listExchanges(viewerId: number | null): Promise<{
     createdAt: new Date(String(row.created_at)).toISOString(),
     mine: viewerId != null && num(row.user_id) === viewerId,
   }));
-  if (!user) return { viewer: null, transactions };
+  if (!user) {
+    return { viewer: null, transactions, rate: config.orePerRelic, monthlyLimit: config.monthlyLimit };
+  }
   const usage = await monthUsage(user.id);
-  const remaining = Math.max(0, MONTHLY_RELIC_LIMIT - usage.approved - usage.pending);
+  const remaining = Math.max(0, config.monthlyLimit - usage.approved - usage.pending);
   return {
     viewer: {
       id: user.id,
       name: playerName(user.username, user.gameNickname),
-      isAdmin: user.isAdmin,
+      canApprove: user.canApprove,
       approved: usage.approved,
       pending: usage.pending,
       remaining,
     },
     transactions,
+    rate: config.orePerRelic,
+    monthlyLimit: config.monthlyLimit,
   };
 }
 
@@ -219,21 +231,22 @@ export async function createExchange(
   await ensureTable();
   const user = await viewerRow();
   if (!user) return { ok: false, error: "Увійдіть, щоб подати заявку." };
-  const ore = clampOre(oreInput);
+  const config = await getExchangeSettings();
+  const ore = clampOre(oreInput, config.orePerRelic);
   if (ore == null) {
-    return { ok: false, error: "Вкажіть цілу кількість руди від 4 до 9999." };
+    return { ok: false, error: `Вкажіть цілу кількість руди від ${config.orePerRelic} до 9999.` };
   }
-  const relics = relicsForOre(ore);
+  const relics = relicsForOre(ore, config.orePerRelic);
   const usage = await monthUsage(user.id);
   const reserved = usage.approved + usage.pending;
-  if (reserved + relics > MONTHLY_RELIC_LIMIT) {
-    const left = MONTHLY_RELIC_LIMIT - reserved;
+  if (reserved + relics > config.monthlyLimit) {
+    const left = config.monthlyLimit - reserved;
     return {
       ok: false,
       error:
         left > 0
-          ? `Не можна отримати більше ${MONTHLY_RELIC_LIMIT} реліктів на місяць. Вам ще доступно ${left}.`
-          : `Не можна отримати більше ${MONTHLY_RELIC_LIMIT} реліктів на місяць. Ліміт уже вичерпано.`,
+          ? `Не можна отримати більше ${config.monthlyLimit} реліктів на місяць. Вам ще доступно ${left}.`
+          : `Не можна отримати більше ${config.monthlyLimit} реліктів на місяць. Ліміт уже вичерпано.`,
     };
   }
   const sql = getSql();
@@ -259,7 +272,7 @@ export async function decideExchange(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   await ensureTable();
   const user = await viewerRow();
-  if (!user?.isAdmin) return { ok: false, error: "Це може зробити лише адміністрація." };
+  if (!user?.canApprove) return { ok: false, error: "Погоджувати обмін можуть економіст і адміністрація." };
   const sql = getSql();
   const rows = rowsOf(await sql`
     UPDATE relic_exchanges
