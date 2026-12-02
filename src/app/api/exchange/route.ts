@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server";
 
-import {
-  MONTHLY_RELIC_LIMIT,
-  ORE_PER_RELIC,
-  createExchange,
-  listExchanges,
-} from "@/lib/relic-exchange";
+import { createExchange, listExchanges } from "@/lib/relic-exchange";
 import { getSessionUserIdFromCookies } from "@/lib/auth-session";
 
 export const dynamic = "force-dynamic";
@@ -14,12 +9,7 @@ export async function GET() {
   try {
     const userId = await getSessionUserIdFromCookies();
     const data = await listExchanges(userId);
-    return NextResponse.json({
-      ok: true,
-      rate: ORE_PER_RELIC,
-      monthlyLimit: MONTHLY_RELIC_LIMIT,
-      ...data,
-    });
+    return NextResponse.json({ ok: true, ...data });
   } catch (error) {
     console.error("[exchange] list:", error instanceof Error ? error.message : "error");
     return NextResponse.json({ ok: false, error: "Не вдалося завантажити обмінник." }, { status: 500 });
