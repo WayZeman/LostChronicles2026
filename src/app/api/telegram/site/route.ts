@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { handleHelperUpdate } from "@/lib/telegram-helper-bot";
 import {
   handleSiteBotUpdate,
   setupTelegramSiteBot,
@@ -77,6 +78,7 @@ export async function POST(req: Request) {
 
   try {
     await handleSiteBotUpdate(update);
+    await handleHelperUpdate(update, { alongsideSiteBot: true });
   } catch (e) {
     console.error("[telegram-site] update failed:", e);
   }

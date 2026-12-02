@@ -297,7 +297,7 @@ export async function setupSiteBotWebhook(webhookUrl: string): Promise<{
   const secret = process.env.TELEGRAM_SITE_WEBHOOK_SECRET?.trim() || "";
   const result = await callSiteBotApi("setWebhook", {
     url: webhookUrl,
-    allowed_updates: ["message"],
+    allowed_updates: ["message", "callback_query", "widget_query"],
     drop_pending_updates: true,
     ...(secret ? { secret_token: secret } : {}),
   });
@@ -499,6 +499,7 @@ function helpMessageHtml(inGroup: boolean): string {
     `/ip — адреси Java і Bedrock\n` +
     `/pinsite — у групі: закріпити кнопку «Сайт»\n` +
     `/help — ця підказка\n\n` +
+    `Після /start з’являється помічник: сайт, довідка і обмін руди на релікти.\n` +
     `Кнопка <b>Сайт</b> біля поля вводу відкриває Mini App.`
   );
 }
