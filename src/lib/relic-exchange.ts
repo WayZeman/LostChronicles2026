@@ -226,14 +226,14 @@ export async function createExchange(
   const relics = relicsForOre(ore);
   const usage = await monthUsage(user.id);
   const reserved = usage.approved + usage.pending;
-  if (reserved >= MONTHLY_RELIC_LIMIT) {
-    return { ok: false, error: "Цього місяця ліміт 30 реліктів уже зайнятий." };
-  }
   if (reserved + relics > MONTHLY_RELIC_LIMIT) {
     const left = MONTHLY_RELIC_LIMIT - reserved;
     return {
       ok: false,
-      error: `Цього місяця можна ще отримати ${left} ${left === 1 ? "релікт" : "реліктів"}.`,
+      error:
+        left > 0
+          ? `Не можна отримати більше ${MONTHLY_RELIC_LIMIT} реліктів на місяць. Вам ще доступно ${left}.`
+          : `Не можна отримати більше ${MONTHLY_RELIC_LIMIT} реліктів на місяць. Ліміт уже вичерпано.`,
     };
   }
   const sql = getSql();
