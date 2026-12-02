@@ -15,6 +15,7 @@ import {
   LC_DEFAULT_BEDROCK_ADDRESS,
   LC_DEFAULT_JAVA_SERVER_HOST,
 } from "@/lib/lc-server-defaults";
+import { rememberExchangeAdmin } from "@/lib/relic-exchange";
 import { getLcMarketingSiteUrl } from "@/lib/site-base-url";
 
 export function siteBotToken(): string | null {
@@ -499,7 +500,6 @@ function helpMessageHtml(inGroup: boolean): string {
     `/ip — адреси Java і Bedrock\n` +
     `/pinsite — у групі: закріпити кнопку «Сайт»\n` +
     `/help — ця підказка\n\n` +
-    `Після /start з’являється помічник: сайт, довідка і обмін руди на релікти.\n` +
     `Кнопка <b>Сайт</b> біля поля вводу відкриває Mini App.`
   );
 }
@@ -559,7 +559,7 @@ export async function handleSiteBotUpdate(update: unknown): Promise<boolean> {
   const m = msg as {
     text?: string;
     chat?: { id?: number | string; type?: string };
-    from?: { id?: number };
+    from?: { id?: number; username?: string };
   };
   if (!m.text || m.chat?.id == null) return false;
 
@@ -569,6 +569,21 @@ export async function handleSiteBotUpdate(update: unknown): Promise<boolean> {
     chatType === "supergroup" ||
     chatType === "channel";
   const inPrivate = chatType === "private";
+
+  if (
+    inPrivate &&
+    m.from?.username?.toLowerCase() === "lostchronicles_ua" &&
+    Number.isFinite(Number(m.chat.id))
+  ) {
+    try {
+      await rememberExchangeAdmin(Number(m.chat.id));
+    } catch (error) {
+      console.error(
+        "[telegram-site] exchange admin:",
+        error instanceof Error ? error.message : "save failed",
+      );
+    }
+  }
 
   const cmd = parseCommand(m.text);
   if (!cmd) return false;

@@ -18,6 +18,7 @@ export const LC_SITEMAP_STATIC_PATHS: {
   { path: "/faq", priority: 0.95, changeFrequency: "weekly" },
   { path: "/apply", priority: 0.95, changeFrequency: "monthly" },
   { path: "/wiki", priority: 0.9, changeFrequency: "daily" },
+  { path: "/wiki/exchange", priority: 0.8, changeFrequency: "daily" },
   { path: "/map", priority: 0.85, changeFrequency: "weekly" },
   { path: "/news", priority: 0.85, changeFrequency: "daily" },
   { path: "/proposals", priority: 0.85, changeFrequency: "daily" },
