@@ -195,8 +195,8 @@ const FAQ_LIFE = `<p>Коротко інформацію зібрано в бо�
 
 const FAQ_COMMANDS = `<p><strong>Економіка</strong></p>
 <ul>
-<li><code>/dep</code> — переказ діамантів з інвентаря на онлайн-рахунок. Приклад: <code>/dep 55</code>. <code>/dep all</code> — усі діаманти.</li>
-<li><code>/wd</code> — зняття з онлайн-рахунку в інвентар. Приклад: <code>/wd 10</code>.</li>
+<li><code>/dep</code> — переказ з інвентаря на онлайн-рахунок. <code>/dep 55</code> і <code>/dep all</code> кладуть діаманти. Релікти: <code>/dep relict 55</code> або <code>/dep relict all</code>. Діаманти явно: <code>/dep diamond 55</code>.</li>
+<li><code>/wd</code> — зняття з онлайн-рахунку в інвентар. <code>/wd 10</code> знімає діаманти. Релікти: <code>/wd relict 10</code>. Діаманти явно: <code>/wd diamond 10</code>.</li>
 </ul>
 <p><strong>Розмір</strong></p>
 <ul>
