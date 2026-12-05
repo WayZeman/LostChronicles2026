@@ -8,6 +8,7 @@ import {
   SkinViewer,
   SwimAnimation,
   WalkingAnimation,
+  WaveAnimation,
   type PlayerAnimation,
 } from "skinview3d";
 import { TOUCH } from "three";
@@ -19,7 +20,17 @@ export type SkinPoseId =
   | "walk"
   | "run"
   | "crouch"
-  | "swim";
+  | "swim"
+  | "wave";
+
+const HOME_POSE_CYCLE: SkinPoseId[] = [
+  "idle",
+  "walk",
+  "run",
+  "wave",
+  "walk",
+  "crouch",
+];
 
 export const SKIN_POSE_OPTIONS: { id: SkinPoseId; label: string }[] = [
   { id: "stand", label: "Стоячи" },
@@ -63,6 +74,11 @@ function createPoseAnimation(
       a.speed = s;
       return a;
     }
+    case "wave": {
+      const a = new WaveAnimation("right");
+      a.speed = s;
+      return a;
+    }
     default:
       return null;
   }
@@ -91,6 +107,10 @@ type Props = {
   enableRotate?: boolean;
   enableZoom?: boolean;
   enablePan?: boolean;
+  /** Плавно міняє пози: огляд, хода, біг, помах, присід. */
+  cyclePoses?: boolean;
+  zoom?: number;
+  transparent?: boolean;
 };
 
 function applyTouchMode(
@@ -132,6 +152,9 @@ export function SkinViewer3D({
   enableRotate = true,
   enableZoom = true,
   enablePan = false,
+  cyclePoses = false,
+  zoom,
+  transparent = false,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -146,6 +169,8 @@ export function SkinViewer3D({
   speedRef.current = animationSpeed;
   const animateRef = useRef(animate);
   animateRef.current = animate;
+  const transparentRef = useRef(transparent);
+  transparentRef.current = transparent;
 
   const applyPose = (viewer: SkinViewer) => {
     const next = poseRef.current ?? (animateRef.current ? "walk" : "stand");
@@ -181,8 +206,11 @@ export function SkinViewer3D({
       height: startH,
       skin: skinUrl,
       model: slim ? "slim" : "default",
-      zoom: fill ? 0.92 : 0.9,
+      zoom: zoom ?? (fill ? 0.92 : 0.9),
     });
+    if (transparentRef.current) {
+      viewer.renderer.setClearColor(0x000000, 0);
+    }
     viewer.controls.enableZoom = enableZoom;
     viewer.controls.enablePan = enablePan;
     viewer.autoRotate = false;
@@ -241,9 +269,56 @@ export function SkinViewer3D({
 
   useEffect(() => {
     const viewer = viewerRef.current;
-    if (!viewer) return;
+    if (!viewer || cyclePoses) return;
     applyPose(viewer);
-  }, [pose, animate, animationSpeed]);
+  }, [pose, animate, animationSpeed, cyclePoses]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || !cyclePoses) return;
+
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      viewer.autoRotate = false;
+      poseRef.current = "idle";
+      applyPose(viewer);
+      return;
+    }
+
+    let index = 0;
+    poseRef.current = HOME_POSE_CYCLE[0];
+    applyPose(viewer);
+    viewer.autoRotate = true;
+    viewer.autoRotateSpeed = 0.55;
+
+    const timer = window.setInterval(() => {
+      index = (index + 1) % HOME_POSE_CYCLE.length;
+      poseRef.current = HOME_POSE_CYCLE[index];
+      const current = viewerRef.current;
+      if (current) applyPose(current);
+    }, 4600);
+
+    let resume = 0;
+    const onStart = () => {
+      viewer.autoRotate = false;
+      window.clearTimeout(resume);
+    };
+    const onEnd = () => {
+      resume = window.setTimeout(() => {
+        if (viewerRef.current) viewerRef.current.autoRotate = true;
+      }, 800);
+    };
+    viewer.controls.addEventListener("start", onStart);
+    viewer.controls.addEventListener("end", onEnd);
+
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(resume);
+      viewer.controls.removeEventListener("start", onStart);
+      viewer.controls.removeEventListener("end", onEnd);
+      viewer.autoRotate = false;
+    };
+  }, [cyclePoses]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -259,7 +334,8 @@ export function SkinViewer3D({
       <canvas
         ref={canvasRef}
         className={cn(
-          "touch-none bg-[rgba(0,0,0,0.28)] [-webkit-touch-callout:none]",
+          "touch-none [-webkit-touch-callout:none]",
+          transparent ? "bg-transparent" : "bg-[rgba(0,0,0,0.28)]",
           fill ? "h-full w-full" : "rounded-sm",
         )}
         style={

@@ -10,6 +10,11 @@ export const metadata: Metadata = buildLcPageMetadata({
   index: false,
 });
 
-export default function NewSkinPage() {
-  return <SkinEditorClient />;
+export default async function NewSkinPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ import?: string }>;
+}) {
+  const sp = await searchParams;
+  return <SkinEditorClient openImport={sp.import === "1"} />;
 }

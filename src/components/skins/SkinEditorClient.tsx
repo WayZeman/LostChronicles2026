@@ -14,6 +14,10 @@ const SkinEditor = dynamic(
   },
 );
 
-export function SkinEditorClient() {
-  return <SkinEditor />;
+export function SkinEditorClient({
+  openImport = false,
+}: {
+  openImport?: boolean;
+}) {
+  return <SkinEditor openImport={openImport} />;
 }

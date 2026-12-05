@@ -147,7 +147,7 @@ function collectEyedropTargets(viewer: SkinViewer) {
   return parts.flatMap((p) => [p.outerLayer, p.innerLayer]);
 }
 
-export function SkinEditor() {
+export function SkinEditor({ openImport = false }: { openImport?: boolean }) {
   const router = useRouter();
   const [imageData, setImageData] = useState(() => createBlankSkinImageData());
   const [model, setModel] = useState<SkinModelType>("classic");
@@ -987,6 +987,11 @@ export function SkinEditor() {
           {saving ? "…" : "OK"}
         </button>
       </header>
+      {openImport ? (
+        <p className="shrink-0 border-b border-white/10 bg-black/35 px-3 py-2 text-center text-xs text-[var(--mc-ink-subtle)]">
+          Натисни «Імпорт» і обери PNG 64×64, щоб додати свій скін.
+        </p>
+      ) : null}
       {error ? (
         <p className="shrink-0 bg-red-950/40 px-3 py-1.5 text-xs text-red-300" role="alert">
           {error}

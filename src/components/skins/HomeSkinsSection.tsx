@@ -1,38 +1,38 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
-import { HomeSkinsCarousel } from "@/components/skins/HomeSkinsCarousel";
-import type { SkinCardData } from "@/components/skins/SkinCard";
+import { Images, Plus, Upload } from "lucide-react";
+import { HomeSkinShowcase } from "@/components/skins/HomeSkinShowcase";
 import { lcGlassPanelClass } from "@/components/site/lc-glass-panel";
 import { authRequiredPath } from "@/lib/auth-paths";
 import { getSessionUserIdFromCookies } from "@/lib/auth-session";
-import { listSkins } from "@/lib/skins";
+import { getLatestSkinForUser } from "@/lib/skins";
 import { cn } from "@/lib/utils";
+
+const STEVE_SKIN = "/skins/steve.png";
 
 export async function HomeSkinsSection() {
   const userId = await getSessionUserIdFromCookies();
 
-  let preview: SkinCardData[] = [];
-  try {
-    const rows = await listSkins({ limit: 16, viewerUserId: userId });
-    preview = rows.map((s) => ({
-      id: s.id,
-      title: s.title,
-      model_type: s.model_type,
-      png_data: s.png_data,
-      likes_count: s.likes_count,
-      downloads_count: s.downloads_count,
-      created_at: s.created_at.toISOString(),
-      author_username: s.author_username,
-      author_id: s.author_id,
-      liked_by_me: s.liked_by_me,
-    }));
-  } catch {
-    preview = [];
+  let skinUrl = STEVE_SKIN;
+  let slim = false;
+  let caption = "Стів";
+
+  if (userId) {
+    try {
+      const mine = await getLatestSkinForUser(userId);
+      if (mine?.png_data) {
+        skinUrl = mine.png_data;
+        slim = mine.model_type === "slim";
+        caption = mine.title;
+      }
+    } catch {
+      skinUrl = STEVE_SKIN;
+    }
   }
 
-  const createHref = userId
-    ? "/skins/new"
-    : authRequiredPath("/skins/new");
+  const addHref = userId
+    ? "/skins/new?import=1"
+    : authRequiredPath("/skins/new?import=1");
+  const createHref = userId ? "/skins/new" : authRequiredPath("/skins/new");
 
   return (
     <section
@@ -42,38 +42,39 @@ export async function HomeSkinsSection() {
       )}
       aria-labelledby="skins-heading"
     >
-      <div className="flex flex-col items-center text-center">
-        <h2 id="skins-heading" className="lc-section-title text-lg md:text-xl">
-          Скіни
-        </h2>
-      </div>
+      <h2 id="skins-heading" className="lc-section-title text-center text-lg md:text-xl">
+        Скін
+      </h2>
 
-      {preview.length > 0 ? (
-        <HomeSkinsCarousel
-          skins={preview}
-          isLoggedIn={Boolean(userId)}
-          carouselMinCount={5}
-        />
-      ) : (
-        <p className="mt-5 text-center text-sm text-[var(--mc-ink-subtle)]">
-          Поки немає збережених скінів.
-        </p>
-      )}
+      <div className="mt-5 flex flex-col items-stretch gap-5 sm:flex-row sm:items-center sm:justify-center sm:gap-8">
+        <nav
+          className="flex w-full flex-col gap-2 sm:w-56 sm:shrink-0"
+          aria-label="Дії зі скінами"
+        >
+          <Link
+            href={addHref}
+            className="lc-focus-ring lc-btn-accent inline-flex min-h-11 items-center justify-center gap-2 px-4 text-sm"
+          >
+            <Upload className="size-4" aria-hidden />
+            Додати скін
+          </Link>
+          <Link
+            href={createHref}
+            className="lc-focus-ring mc-btn-secondary inline-flex min-h-11 items-center justify-center gap-2 px-4 text-sm"
+          >
+            <Plus className="size-4" aria-hidden />
+            Створити скін
+          </Link>
+          <Link
+            href="/skins"
+            className="lc-focus-ring mc-btn-secondary inline-flex min-h-11 items-center justify-center gap-2 px-4 text-sm"
+          >
+            <Images className="size-4" aria-hidden />
+            База скінів
+          </Link>
+        </nav>
 
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-        <Link
-          href="/skins"
-          className="lc-focus-ring mc-btn-secondary inline-flex min-h-11 items-center gap-2 px-5 text-sm"
-        >
-          Переглянути більше
-        </Link>
-        <Link
-          href={createHref}
-          className="lc-focus-ring lc-btn-accent inline-flex min-h-11 items-center gap-2 px-5 text-sm"
-        >
-          <Plus className="size-4" aria-hidden />
-          Створити скін
-        </Link>
+        <HomeSkinShowcase skinUrl={skinUrl} slim={slim} caption={caption} />
       </div>
     </section>
   );

@@ -189,6 +189,25 @@ export async function getSkinById(
   return r ? mapSkinRow(r) : null;
 }
 
+export async function getLatestSkinForUser(
+  userId: number,
+): Promise<SkinListItem | null> {
+  await ensureSkinsTables();
+  const sql = getSql();
+  const rows = rowsOf(
+    await sql`
+      SELECT id
+      FROM skins
+      WHERE user_id = ${userId}
+      ORDER BY updated_at DESC, id DESC
+      LIMIT 1
+    `,
+  );
+  const id = Number(rows[0]?.id);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  return getSkinById(id, userId);
+}
+
 export async function createSkin(params: {
   userId: number;
   title: string;
