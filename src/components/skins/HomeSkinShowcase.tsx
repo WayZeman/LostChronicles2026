@@ -23,8 +23,12 @@ type Props = {
 
 export function HomeSkinShowcase({ skinUrl, slim = false, caption }: Props) {
   return (
-    <figure className="flex w-full flex-col items-center">
-      <div className="h-[22rem] w-full max-w-[16rem] sm:h-[26rem] sm:max-w-[18rem]">
+    <figure className="mx-auto flex w-full max-w-[16rem] flex-col items-center">
+      <div className="relative h-[19rem] w-full sm:h-[21rem]">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute bottom-[11%] left-1/2 h-7 w-[58%] -translate-x-1/2 rounded-[100%] bg-black/40 blur-md"
+        />
         <SkinViewer3D
           skinUrl={skinUrl}
           slim={slim}
@@ -36,15 +40,12 @@ export function HomeSkinShowcase({ skinUrl, slim = false, caption }: Props) {
           enableRotate
           enableZoom={false}
           enablePan={false}
-          zoom={0.86}
-          className="h-full w-full"
+          zoom={0.9}
+          className="relative h-full w-full"
         />
       </div>
-      <figcaption className="mt-2 text-center text-sm text-[var(--mc-ink-subtle)]">
+      <figcaption className="text-center text-sm font-semibold tracking-wide text-[var(--mc-text)]">
         {caption}
-        <span className="mt-0.5 block text-xs text-[var(--mc-text-muted)]">
-          Потягни, щоб оглянути
-        </span>
       </figcaption>
     </figure>
   );

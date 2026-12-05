@@ -46,9 +46,9 @@ export async function HomeSkinsSection() {
         Скін
       </h2>
 
-      <div className="mt-5 flex flex-col items-stretch gap-5 sm:flex-row sm:items-center sm:justify-center sm:gap-8">
+      <div className="mx-auto mt-4 grid w-full max-w-3xl grid-cols-1 items-center gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-8">
         <nav
-          className="flex w-full flex-col gap-2 sm:w-56 sm:shrink-0"
+          className="order-2 mx-auto flex w-full max-w-[15.5rem] flex-col gap-2 sm:order-1"
           aria-label="Дії зі скінами"
         >
           <Link
@@ -74,7 +74,9 @@ export async function HomeSkinsSection() {
           </Link>
         </nav>
 
-        <HomeSkinShowcase skinUrl={skinUrl} slim={slim} caption={caption} />
+        <div className="order-1 sm:order-2">
+          <HomeSkinShowcase skinUrl={skinUrl} slim={slim} caption={caption} />
+        </div>
       </div>
     </section>
   );
