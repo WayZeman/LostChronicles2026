@@ -1,16 +1,17 @@
-import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { HeroOnlineMonitorClient } from "@/components/site/HeroOnlineMonitorClient";
 import { ServerOnlineZombie } from "@/components/site/ServerOnlineZombie";
 import { ServerStatusMascot } from "@/components/site/ServerStatusMascot";
 import { lcGlassPanelClass } from "@/components/site/lc-glass-panel";
-import { getLcPlanPanelServerUrl } from "@/lib/lc-plan";
+import { getWorkingAnalyticsPageUrl } from "@/lib/lc-plan";
 import { cn } from "@/lib/utils";
 
 /**
  * Єдина панель: графік онлайну (Java server) + live-оновлення.
  */
-export function HeroServerOverviewPanel() {
+export async function HeroServerOverviewPanel() {
+  const analyticsUrl = await getWorkingAnalyticsPageUrl();
+
   return (
     <div className="relative mt-20 sm:mt-16">
       <ServerStatusMascot />
@@ -30,15 +31,15 @@ export function HeroServerOverviewPanel() {
         </div>
 
         <div className="mt-5 flex justify-center md:mt-6">
-          <Link
-            href={getLcPlanPanelServerUrl()}
+          <a
+            href={analyticsUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="lc-focus-ring mc-btn-secondary inline-flex min-h-11 items-center gap-2 px-6 py-2.5 text-sm"
           >
             Повна аналітика
             <ExternalLink className="size-3.5 opacity-70" aria-hidden />
-          </Link>
+          </a>
         </div>
       </section>
     </div>
