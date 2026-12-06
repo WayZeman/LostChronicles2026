@@ -3,15 +3,13 @@ import { HeroOnlineMonitorClient } from "@/components/site/HeroOnlineMonitorClie
 import { ServerOnlineZombie } from "@/components/site/ServerOnlineZombie";
 import { ServerStatusMascot } from "@/components/site/ServerStatusMascot";
 import { lcGlassPanelClass } from "@/components/site/lc-glass-panel";
-import { getWorkingAnalyticsPageUrl } from "@/lib/lc-plan";
+import { getLcPlanPanelServerUrl } from "@/lib/lc-plan";
 import { cn } from "@/lib/utils";
 
 /**
  * Єдина панель: графік онлайну (Java server) + live-оновлення.
  */
-export async function HeroServerOverviewPanel() {
-  const analyticsUrl = await getWorkingAnalyticsPageUrl();
-
+export function HeroServerOverviewPanel() {
   return (
     <div className="relative mt-20 sm:mt-16">
       <ServerStatusMascot />
@@ -32,7 +30,7 @@ export async function HeroServerOverviewPanel() {
 
         <div className="mt-5 flex justify-center md:mt-6">
           <a
-            href={analyticsUrl}
+            href={getLcPlanPanelServerUrl()}
             target="_blank"
             rel="noopener noreferrer"
             className="lc-focus-ring mc-btn-secondary inline-flex min-h-11 items-center gap-2 px-6 py-2.5 text-sm"

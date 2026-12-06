@@ -1,5 +1,3 @@
-import { getOumStatsPageUrl } from "@/lib/minecraft-org-ua-online";
-
 const DEFAULT_PLAN_BASE = "http://dragonseven.top:25551";
 const DEFAULT_SERVER_QUERY = "Lost Chronicles Vanila";
 
@@ -18,25 +16,6 @@ export function getLcPlanPanelServerUrl(): string {
   const base = getLcPlanBaseUrl().replace(/\/$/, "");
   const name = getLcPlanServerQuery();
   return `${base}/server/${encodeURIComponent(name)}`;
-}
-
-/**
- * Повна аналітика: панель Plan, якщо вона відповідає.
- * Інакше сторінка статистики, з якої сайт уже бере графік.
- */
-export async function getWorkingAnalyticsPageUrl(): Promise<string> {
-  const fallback = getOumStatsPageUrl() || getLcPlanPanelServerUrl();
-  try {
-    const res = await fetch(getLcPlanBaseUrl(), {
-      redirect: "manual",
-      signal: AbortSignal.timeout(2000),
-      next: { revalidate: 60 },
-    });
-    if (res.status > 0 && res.status < 500) return getLcPlanPanelServerUrl();
-  } catch {
-    /* панель недоступна */
-  }
-  return fallback;
 }
 
 function formatPlanUrl(path: string): string {
