@@ -113,10 +113,7 @@ export function FallingSnow() {
   }, []);
 
   return (
-    <div
-      className="pointer-events-none fixed inset-0 z-[10050]"
-      aria-hidden
-    >
+    <div className="pointer-events-none fixed inset-0 z-[105]" aria-hidden>
       <canvas ref={ref} className="block h-full w-full" />
       <svg
         className="absolute inset-x-0 bottom-0 h-8 w-full sm:h-9"
