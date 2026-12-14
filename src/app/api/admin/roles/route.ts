@@ -19,12 +19,14 @@ async function guard() {
 
 export async function GET() {
   try {
-    if (!(await guard())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const actorId = await guard();
+    if (!actorId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     const [roles, users] = await Promise.all([listRoles(), listUsersForAdmin()]);
     return NextResponse.json({
       permissions: SITE_PERMISSIONS,
       roles,
       users,
+      actorId,
     });
   } catch {
     return NextResponse.json({ error: "Database unavailable" }, { status: 503 });

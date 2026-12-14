@@ -1,6 +1,8 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isSuperAdminNick } from "@/lib/admin-role";
 
 type Permission = { id: string; group: string; label: string; hint: string };
 type Role = { slug: string; label: string; builtin: boolean; permissions: string[] };
@@ -10,6 +12,7 @@ export function AdminRolesPanel() {
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [users, setUsers] = useState<Person[]>([]);
+  const [actorId, setActorId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,11 +28,13 @@ export function AdminRolesPanel() {
       permissions?: Permission[];
       roles?: Role[];
       users?: Person[];
+      actorId?: number;
     };
     if (!res.ok) throw new Error(data.error || "Не вдалося завантажити ролі.");
     setPermissions(data.permissions ?? []);
     setRoles(data.roles ?? []);
     setUsers(data.users ?? []);
+    setActorId(typeof data.actorId === "number" ? data.actorId : null);
     const next: Record<string, string[]> = {};
     for (const role of data.roles ?? []) {
       if (!role.builtin) next[role.slug] = role.permissions;
@@ -162,6 +167,33 @@ export function AdminRolesPanel() {
     }
   }
 
+  async function removeUser(person: Person) {
+    const name = person.game_nickname || person.username;
+    if (!window.confirm(`Видалити профіль ${name}? Він зможе зареєструватися знову.`)) {
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/admin/users?userId=${person.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = (await res.json()) as { error?: string; users?: Person[] };
+      if (!res.ok) {
+        setError(data.error || "Не вдалося видалити користувача.");
+        return;
+      }
+      if (data.users) setUsers(data.users);
+      setNotice("Користувача видалено.");
+    } catch {
+      setError("Немає зв’язку з сервером.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const custom = roles.filter((role) => !role.builtin);
 
   return (
@@ -286,22 +318,37 @@ export function AdminRolesPanel() {
                 <label className="sr-only" htmlFor={`role-${person.id}`}>
                   Роль {name}
                 </label>
-                <select
-                  id={`role-${person.id}`}
-                  value={person.role}
-                  disabled={busy}
-                  onChange={(event) => void assign(person.id, event.target.value)}
-                  className="lc-focus-ring w-full rounded-md border border-white/15 bg-black/40 px-2 py-2 text-sm text-[var(--mc-text)] sm:w-52"
-                >
-                  {roles.map((role) => (
-                    <option key={role.slug} value={role.slug}>
-                      {role.label}
-                    </option>
-                  ))}
-                  {roles.some((role) => role.slug === person.role) ? null : (
-                    <option value={person.role}>{person.role}</option>
-                  )}
-                </select>
+                <div className="flex w-full items-center gap-2 sm:w-auto">
+                  <select
+                    id={`role-${person.id}`}
+                    value={person.role}
+                    disabled={busy}
+                    onChange={(event) => void assign(person.id, event.target.value)}
+                    className="lc-focus-ring w-full rounded-md border border-white/15 bg-black/40 px-2 py-2 text-sm text-[var(--mc-text)] sm:w-52"
+                  >
+                    {roles.map((role) => (
+                      <option key={role.slug} value={role.slug}>
+                        {role.label}
+                      </option>
+                    ))}
+                    {roles.some((role) => role.slug === person.role) ? null : (
+                      <option value={person.role}>{person.role}</option>
+                    )}
+                  </select>
+                  {person.id !== actorId &&
+                  !isSuperAdminNick(person.game_nickname) &&
+                  !isSuperAdminNick(person.username) ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Видалити ${name}`}
+                      onClick={() => void removeUser(person)}
+                      className="lc-focus-ring inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-white/15 text-[#ff8a80] hover:bg-[#ff8a80]/10 disabled:opacity-50"
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </button>
+                  ) : null}
+                </div>
               </li>
             );
           })}

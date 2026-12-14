@@ -790,3 +790,34 @@ export async function setUserRole(
   await sql`UPDATE users SET role = ${role} WHERE id = ${targetUserId}`;
   return { ok: true };
 }
+
+export async function deleteUserAccount(
+  targetUserId: number,
+  actorUserId: number,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (targetUserId === actorUserId) {
+    return { ok: false, error: "Не можна видалити себе." };
+  }
+  const sql = getSql();
+  const targets = rowsOf(await sql`
+    SELECT id, game_nickname, username
+    FROM users WHERE id = ${targetUserId} LIMIT 1
+  `);
+  const t = targets[0];
+  if (!t) return { ok: false, error: "Користувача не знайдено." };
+  if (
+    isSuperAdminNick(t.game_nickname == null ? null : String(t.game_nickname)) ||
+    isSuperAdminNick(t.username == null ? null : String(t.username))
+  ) {
+    return { ok: false, error: "Не можна видалити власника Way_Zeman." };
+  }
+  try {
+    const deleted = rowsOf(
+      await sql`DELETE FROM users WHERE id = ${targetUserId} RETURNING id`,
+    );
+    if (!deleted.length) return { ok: false, error: "Користувача не знайдено." };
+  } catch {
+    return { ok: false, error: "Не вдалося видалити користувача." };
+  }
+  return { ok: true };
+}
