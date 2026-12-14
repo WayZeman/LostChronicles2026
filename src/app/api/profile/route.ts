@@ -42,6 +42,8 @@ async function serializeUser(
     permissions,
     isAdmin: role === "admin",
     canEditWiki: permissions.includes("wiki"),
+    googleLinked: Boolean(u.google_id?.trim()),
+    discordLinked: Boolean(u.discord_id?.trim()),
     age: profile.age,
     birthday: profile.birthday,
     bio: profile.bio,

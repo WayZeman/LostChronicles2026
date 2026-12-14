@@ -757,6 +757,66 @@ export async function upsertGoogleUser(params: {
   return num(id);
 }
 
+export type LinkProviderResult = "linked" | "taken";
+
+async function linkProviderAccount(
+  userId: number,
+  column: "discord_id" | "google_id",
+  providerId: string,
+): Promise<LinkProviderResult> {
+  const id = providerId.trim();
+  if (!id) return "taken";
+  const sql = getSql();
+  const existing = rowsOf(
+    column === "discord_id"
+      ? await sql`SELECT id FROM users WHERE discord_id = ${id} LIMIT 1`
+      : await sql`SELECT id FROM users WHERE google_id = ${id} LIMIT 1`,
+  );
+  if (existing.length) {
+    return num(existing[0]!.id) === userId ? "linked" : "taken";
+  }
+  try {
+    const updated = rowsOf(
+      column === "discord_id"
+        ? await sql`
+            UPDATE users
+            SET discord_id = ${id}
+            WHERE id = ${userId} AND discord_id IS NULL
+            RETURNING id
+          `
+        : await sql`
+            UPDATE users
+            SET google_id = ${id}
+            WHERE id = ${userId} AND google_id IS NULL
+            RETURNING id
+          `,
+    );
+    if (updated.length) return "linked";
+  } catch {
+    return "taken";
+  }
+  const mine = rowsOf(
+    column === "discord_id"
+      ? await sql`SELECT discord_id AS provider_id FROM users WHERE id = ${userId} LIMIT 1`
+      : await sql`SELECT google_id AS provider_id FROM users WHERE id = ${userId} LIMIT 1`,
+  );
+  return String(mine[0]?.provider_id ?? "") === id ? "linked" : "taken";
+}
+
+export function linkDiscordAccount(
+  userId: number,
+  discordId: string,
+): Promise<LinkProviderResult> {
+  return linkProviderAccount(userId, "discord_id", discordId);
+}
+
+export function linkGoogleAccount(
+  userId: number,
+  googleId: string,
+): Promise<LinkProviderResult> {
+  return linkProviderAccount(userId, "google_id", googleId);
+}
+
 export async function getUserPublicById(id: number): Promise<{
   id: number;
   username: string;

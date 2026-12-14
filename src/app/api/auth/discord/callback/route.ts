@@ -1,10 +1,12 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import {
+  OAUTH_LINK_COOKIE,
   OAUTH_NEXT_COOKIE,
   OAUTH_STATE_COOKIE,
   SESSION_COOKIE,
   authRequiredPath,
+  getSessionUserIdFromCookies,
   sessionCookieOptions,
   signSessionToken,
   sanitizeOAuthNextPath,
@@ -15,7 +17,11 @@ import {
   fetchDiscordMe,
 } from "@/lib/discord-oauth";
 import { buildDiscordRedirectUri } from "@/lib/discord-oauth";
-import { upsertDiscordUser, userHasGameNickname } from "@/lib/proposals-queries";
+import {
+  linkDiscordAccount,
+  upsertDiscordUser,
+  userHasGameNickname,
+} from "@/lib/proposals-queries";
 import { profileSetupPath } from "@/lib/profile-setup-path";
 import { getRequestOrigin } from "@/lib/site-base-url";
 
@@ -37,18 +43,26 @@ function clearOAuthNextCookie(res: NextResponse): void {
   res.cookies.set(OAUTH_NEXT_COOKIE, "", clearCookie);
 }
 
+function clearOAuthLinkCookie(res: NextResponse): void {
+  res.cookies.set(OAUTH_LINK_COOKIE, "", clearCookie);
+}
+
 export async function GET(req: Request) {
   const base = getRequestOrigin(req);
   const redirectUri = buildDiscordRedirectUri(base);
   const jar = await cookies();
+  const linking = jar.get(OAUTH_LINK_COOKIE)?.value === "discord";
   const fail = (error: string) => {
     const nextStored = jar.get(OAUTH_NEXT_COOKIE)?.value;
     const nextPath = sanitizeOAuthNextPath(nextStored) ?? "/proposals";
     const res = NextResponse.redirect(
-      `${base}${authRequiredPath(nextPath, error)}`,
+      linking
+        ? `${base}/profile?link=failed`
+        : `${base}${authRequiredPath(nextPath, error)}`,
     );
     clearOAuthStateCookie(res);
     clearOAuthNextCookie(res);
+    clearOAuthLinkCookie(res);
     return res;
   };
 
@@ -65,6 +79,18 @@ export async function GET(req: Request) {
     const tokenRes = await exchangeDiscordCode(code, redirectUri);
     const me = await fetchDiscordMe(tokenRes.access_token);
     const display = discordDisplayName(me);
+    if (linking) {
+      const sessionUserId = await getSessionUserIdFromCookies();
+      if (!sessionUserId) return fail("oauth");
+      const linked = await linkDiscordAccount(sessionUserId, me.id);
+      const res = NextResponse.redirect(
+        `${base}/profile?link=${linked === "linked" ? "discord" : "taken"}`,
+      );
+      clearOAuthStateCookie(res);
+      clearOAuthNextCookie(res);
+      clearOAuthLinkCookie(res);
+      return res;
+    }
     const userId = await upsertDiscordUser({
       discordId: me.id,
       username: display.slice(0, 100),
@@ -78,6 +104,7 @@ export async function GET(req: Request) {
     const res = NextResponse.redirect(`${base}${dest}`);
     clearOAuthStateCookie(res);
     clearOAuthNextCookie(res);
+    clearOAuthLinkCookie(res);
     res.cookies.set(SESSION_COOKIE, session, sessionCookieOptions());
     return res;
   } catch {

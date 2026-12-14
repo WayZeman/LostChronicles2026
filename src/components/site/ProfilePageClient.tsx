@@ -18,7 +18,25 @@ type ProfileUser = {
   age: string;
   birthday: string;
   bio: string;
+  googleLinked: boolean;
+  discordLinked: boolean;
 };
+
+function linkNotice(code: string | null): { text: string; ok: boolean } | null {
+  if (code === "google") {
+    return { ok: true, text: "Google підв’язано. Тепер можна входити і через нього." };
+  }
+  if (code === "discord") {
+    return { ok: true, text: "Discord підв’язано. Тепер можна входити і через нього." };
+  }
+  if (code === "taken") {
+    return { ok: false, text: "Цей акаунт уже прив’язаний до іншого профілю." };
+  }
+  if (code === "failed") {
+    return { ok: false, text: "Не вдалося підв’язати. Спробуй ще раз." };
+  }
+  return null;
+}
 
 export function ProfilePageClient() {
   const router = useRouter();
@@ -26,6 +44,7 @@ export function ProfilePageClient() {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [draft, setDraft] = useState({
     gameNickname: "",
     age: "",
@@ -51,6 +70,12 @@ export function ProfilePageClient() {
           if (!data.user) {
             router.replace("/auth-required?next=%2Fprofile");
             return;
+          }
+          const params = new URLSearchParams(window.location.search);
+          const linked = linkNotice(params.get("link"));
+          if (linked) {
+            setNotice(linked);
+            window.history.replaceState(null, "", "/profile");
           }
           setUser(data.user);
           setDraft({
@@ -272,6 +297,38 @@ export function ProfilePageClient() {
               </p>
             ) : null}
 
+            <section className="mt-6 border-t border-white/10 pt-5">
+              <h2 className="text-sm font-extrabold text-[var(--mc-text)]">
+                Способи входу
+              </h2>
+              <p className="mt-1 text-sm text-[var(--mc-text-muted)]">
+                Підтверджений спосіб уже працює. Другий можна додати, щоб заходити і через Google, і через Discord.
+              </p>
+              {notice ? (
+                <p
+                  className={cn(
+                    "mt-3 text-sm",
+                    notice.ok ? "text-[var(--mc-net-green)]" : "text-rose-300",
+                  )}
+                  role="status"
+                >
+                  {notice.text}
+                </p>
+              ) : null}
+              <ul className="mt-3 space-y-2">
+                <LoginProviderRow
+                  name="Google"
+                  linked={user.googleLinked}
+                  href="/api/auth/google?link=1&next=%2Fprofile"
+                />
+                <LoginProviderRow
+                  name="Discord"
+                  linked={user.discordLinked}
+                  href="/api/auth/discord?link=1&next=%2Fprofile"
+                />
+              </ul>
+            </section>
+
             <Link
               href="/"
               className="mt-6 inline-block text-sm font-semibold text-[var(--mc-net-green)] hover:underline"
@@ -282,5 +339,30 @@ export function ProfilePageClient() {
         </SoftAppear>
       </div>
     </main>
+  );
+}
+
+function LoginProviderRow({
+  name,
+  linked,
+  href,
+}: {
+  name: string;
+  linked: boolean;
+  href: string;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-3 rounded-lg border border-white/10 px-3 py-2.5">
+      <span className="text-sm font-bold text-[var(--mc-text)]">{name}</span>
+      {linked ? (
+        <span className="text-xs font-bold text-[var(--mc-net-green)]">
+          Підтверджено
+        </span>
+      ) : (
+        <a href={href} className="lc-focus-ring lc-btn-accent px-3 py-1.5 text-xs">
+          Підв’язати
+        </a>
+      )}
+    </li>
   );
 }

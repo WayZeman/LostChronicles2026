@@ -13,6 +13,8 @@ export const SESSION_COOKIE = "lc_session";
 export const OAUTH_STATE_COOKIE = "lc_oauth_state";
 /** Після OAuth редірект на цей шлях (лише відносні URL). */
 export const OAUTH_NEXT_COOKIE = "lc_oauth_next";
+/** Підв’язка другого способу входу до вже відкритого профілю: discord | google. */
+export const OAUTH_LINK_COOKIE = "lc_oauth_link";
 
 const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 30;
 

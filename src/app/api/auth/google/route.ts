@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import {
+  OAUTH_LINK_COOKIE,
   OAUTH_NEXT_COOKIE,
   OAUTH_STATE_COOKIE,
   authRequiredPath,
+  getSessionUserIdFromCookies,
   oauthStateCookieOptions,
   randomOAuthState,
   sanitizeOAuthNextPath,
@@ -18,8 +20,19 @@ export async function GET(req: Request) {
     const redirectUri = buildGoogleRedirectUri(origin);
     const state = randomOAuthState();
     const url = buildGoogleAuthorizeUrl(state, redirectUri);
+    const link = new URL(req.url).searchParams.get("link") === "1";
+    if (link && !(await getSessionUserIdFromCookies())) {
+      return NextResponse.redirect(
+        `${origin}${authRequiredPath("/profile")}`,
+      );
+    }
     const res = NextResponse.redirect(url);
     res.cookies.set(OAUTH_STATE_COOKIE, state, oauthStateCookieOptions());
+    if (link) {
+      res.cookies.set(OAUTH_LINK_COOKIE, "google", oauthStateCookieOptions());
+    } else {
+      res.cookies.set(OAUTH_LINK_COOKIE, "", { ...oauthStateCookieOptions(), maxAge: 0 });
+    }
     const next = sanitizeOAuthNextPath(
       new URL(req.url).searchParams.get("next"),
     );
